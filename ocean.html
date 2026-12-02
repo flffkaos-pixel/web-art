@@ -529,7 +529,7 @@ if (app){
   };
 }
 
-/* ---------- atmosphere: windborne motes, seeds and storm rain ----------
+/* ---------- atmosphere: windborne motes and storm rain ----------
    Built on the "ride-particles-and-clouds" technique: one fixed pool of instanced
    quads, wrapped through a bounded volume around the camera with a positive
    modulo, hugging the terrain, faded at both ends of the wrap and in camera
@@ -539,7 +539,7 @@ if (app){
   const coarse = matchMedia('(pointer: coarse)').matches;
   const COUNT = coarse ? 2600 : 6000;    // skill: 920 desktop, 425 small devices
   const SPAN = coarse ? 20 : 26;         // bounded volume around the camera (m)
-  const RAIN_SHARE = 0.30, SEED_SHARE = 0.04;
+  const RAIN_SHARE = 0.30;
 
   const quad = new T.PlaneGeometry(1, 1);
   const geo = new T.InstancedBufferGeometry();
@@ -550,12 +550,12 @@ if (app){
   const aSize = new Float32Array(COUNT), aType = new Float32Array(COUNT);
   for (let i = 0; i < COUNT; i++){
     const r = Math.random();
-    const type = r < RAIN_SHARE ? 2 : (r < RAIN_SHARE + SEED_SHARE ? 1 : 0);
+    const type = r < RAIN_SHARE ? 2 : 0;
     aSeed[i * 3] = Math.random() * SPAN;
     aSeed[i * 3 + 1] = Math.random() * SPAN;
-    aSeed[i * 3 + 2] = type === 1 ? 0.7 + Math.random() * 2.6 : 0.15 + Math.random() * 4.2;
+    aSeed[i * 3 + 2] = 0.15 + Math.random() * 4.2;
     aPhase[i] = Math.random();
-    aSize[i] = type === 2 ? 0.013 + Math.random() * 0.012 : type === 1 ? 0.05 + Math.random() * 0.07 : 0.010 + Math.random() * 0.025;
+    aSize[i] = type === 2 ? 0.013 + Math.random() * 0.012 : 0.010 + Math.random() * 0.025;
     aType[i] = type;
   }
   geo.setAttribute('aSeed', new T.InstancedBufferAttribute(aSeed, 3));
@@ -615,7 +615,7 @@ if (app){
         if (aType > 1.5){                                        // rain: falls from the ceiling
           float H = 15.0;
           y = g + H * (1.0 - fract(aPhase + t * (9.0 / H)));
-        } else {                                                 // motes and seeds: hug the slope
+        } else {                                                 // motes: hug the slope
           float bob = sin(t * (0.9 + aPhase) + aPhase * 6.0) * (0.05 + aSize * 0.9);
           y = g + aSeed.z + bob;
         }
@@ -653,9 +653,9 @@ if (app){
         float fadeFar = 1.0 - smoothstep(uSpan * 0.42, uSpan * 0.72, dist);
         float land = mix(0.55, 1.0, smoothstep(-3.0, 0.2, groundAt(p.xz)));
         float rain = aType > 1.5 ? uRain : 1.0;
-        float base = aType > 1.5 ? 0.50 : (aType > 0.5 ? 0.48 : 0.38);
+        float base = aType > 1.5 ? 0.50 : 0.38;
         vAlpha = base * fadeEdge * fadeNear * fadeFar * land * rain * uAmount;
-        vTint = aType > 1.5 ? vec3(0.72, 0.84, 0.96) : (aType > 0.5 ? vec3(1.0, 0.90, 0.70) : vec3(1.0, 0.95, 0.83));
+        vTint = aType > 1.5 ? vec3(0.72, 0.84, 0.96) : vec3(1.0, 0.95, 0.83);
         vUv = uv;
         vec4 mv = viewMatrix * vec4(world, 1.0);
         vViewPos = mv.xyz;
