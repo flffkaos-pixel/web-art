@@ -461,7 +461,7 @@ let playStep = null;
 /* ---------- ambience: sun follows the clock; the sea drifts calm ↔ stormy ---------- */
 let seaTick = null;
 let atmoTick = null;
-let netRoom = null, netEvent = null, handR = null, playerRef = null, shopInfo = null, holdingItem = false, nightMode = false, setNightMode = null, armForPeer = null;
+let netRoom = null, netEvent = null, handR = null, playerRef = null, shopInfo = null, rentalInfos = [], holdingItem = false, nightMode = false, setNightMode = null, armForPeer = null;
 if (app){
   const auto = true;
   const KEYS = [  // hour → wind, waves, chop, swell, sun intensity, clouds, haze, spray
@@ -986,6 +986,12 @@ if (app){
       const lx = dx * c - dz * s, lz = dx * s + dz * c;
       if (Math.abs(lx) < shopInfo.hx && Math.abs(lz) < shopInfo.hz) return true;
     }
+    for (let i = 0; i < rentalInfos.length; i++) {
+      const b = rentalInfos[i], dx = x - b.x, dz = z - b.z;
+      const c = Math.cos(-b.yaw), s = Math.sin(-b.yaw);
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      if (Math.abs(lx) < b.hx && Math.abs(lz) < b.hz) return true;
+    }
     for (let i = 0; i < rockCols.length; i++) { const rc = rockCols[i], dx = x - rc.x, dz = z - rc.z, rr = rc.r + 0.3; if (dx * dx + dz * dz < rr * rr) return true; }
     return false;
   }
@@ -993,7 +999,7 @@ if (app){
   // ---- first-person view (only while sitting) ----
   let fpMode = false, fpYaw = 0, fpPitch = 0.05, fpDrag = false, fpPX = 0, fpPY = 0;
   {
-    addEventListener('pointerdown', (e) => { if (!fpMode) return; if (e.target && e.target.closest && e.target.closest('#shop,#fpBtn')) return; fpDrag = true; fpPX = e.clientX; fpPY = e.clientY; });
+    addEventListener('pointerdown', (e) => { if (!fpMode) return; if (e.target && e.target.closest && e.target.closest('#shop,#fpBtn,#rentalCard')) return; fpDrag = true; fpPX = e.clientX; fpPY = e.clientY; });
     addEventListener('pointermove', (e) => { if (!fpMode || !fpDrag) return; fpYaw -= (e.clientX - fpPX) * 0.0032; fpPitch -= (e.clientY - fpPY) * 0.0032; fpPitch = Math.max(-1.45, Math.min(1.45, fpPitch)); fpPX = e.clientX; fpPY = e.clientY; });
     addEventListener('pointerup', () => { fpDrag = false; });
     addEventListener('pointercancel', () => { fpDrag = false; });
@@ -1399,6 +1405,7 @@ if (app){
   });
   function clamBlocked(x, z) {
     if (shopInfo && (x - shopInfo.x) * (x - shopInfo.x) + (z - shopInfo.z) * (z - shopInfo.z) < 36) return true;
+    for (let i = 0; i < rentalInfos.length; i++) { const b = rentalInfos[i], dx = x - b.x, dz = z - b.z; if (dx * dx + dz * dz < 25) return true; }
     for (let i = 0; i < rockColsFw.length; i++) { const rc = rockColsFw[i], dx = x - rc.x, dz = z - rc.z, rr = rc.r + 0.3; if (dx * dx + dz * dz < rr * rr) return true; }
     return false;
   }
@@ -1604,6 +1611,109 @@ if (app){
       }
       requestAnimationFrame(npcLoop);
     })(performance.now());
+  }
+
+  // ---- five empty shops beside the fireworks store: rental signs + ad enquiries ----
+  {
+    const RENTAL_EMAIL = 'flffkaos@gmail.com';
+    const yaw = shopInfo.yaw, c = Math.cos(yaw), s = Math.sin(yaw);
+    const offsets = [-12.4, -7.4, 7.4, 12.4, 17.4];
+    const wallColors = [0xd8c9b8, 0xc4d4d8, 0xd9c2c8, 0xc9d2b8, 0xd5c8e0];
+    const roofM = new T.MeshStandardMaterial({ color: 0x38434c, roughness: 0.88 });
+    const trimM = new T.MeshStandardMaterial({ color: 0x58656c, roughness: 0.86 });
+    const shutterM = new T.MeshStandardMaterial({ color: 0x7d898e, roughness: 0.72, metalness: 0.18 });
+    const glassM = new T.MeshStandardMaterial({ color: 0x182b36, roughness: 0.28, metalness: 0.25 });
+    const baseGeo = new T.BoxGeometry(4.35, 0.4, 3.55);
+    const wallGeo = new T.BoxGeometry(4.2, 2.6, 3.35);
+    const roofGeo = new T.BoxGeometry(4.5, 0.22, 3.7);
+    const shutterGeo = new T.BoxGeometry(2.25, 1.65, 0.06);
+    const shutterLineGeo = new T.BoxGeometry(2.15, 0.025, 0.025);
+    const doorGeo = new T.BoxGeometry(0.78, 1.95, 0.07);
+    function rentalSign(label){
+      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160;
+      const sg = cv.getContext('2d');
+      sg.fillStyle = '#13202b'; sg.fillRect(0, 0, 512, 160);
+      sg.strokeStyle = '#ffd76a'; sg.lineWidth = 7; sg.strokeRect(4, 4, 504, 152);
+      sg.textAlign = 'center'; sg.textBaseline = 'middle';
+      sg.fillStyle = '#8fd0ff'; sg.font = '600 22px system-ui, sans-serif'; sg.fillText(label + ' · EMPTY SHOP', 256, 27);
+      sg.fillStyle = '#ffe6a0'; sg.font = '800 56px system-ui, sans-serif'; sg.fillText('상가임대', 256, 80);
+      sg.fillStyle = '#cfe3ee'; sg.font = '500 22px system-ui, sans-serif'; sg.fillText('홍보·입점 문의', 256, 130);
+      const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; return tx;
+    }
+    offsets.forEach((lx, i) => {
+      const label = (i + 1) + '호점';
+      let lz = 0, x = 0, z = 0, h = -1;
+      for (let k = 0; k < 9; k++) {
+        x = shopInfo.x + lx * c + lz * s;
+        z = shopInfo.z - lx * s + lz * c;
+        h = hAt(x, z);
+        if (h > 0.45) break;
+        lz -= 2;
+      }
+      if (h < 0.15) return;
+      const g = new T.Group();
+      const wallM = new T.MeshStandardMaterial({ color: wallColors[i], roughness: 0.92 });
+      const base = new T.Mesh(baseGeo, trimM); base.position.y = 0.1; g.add(base);
+      const wall = new T.Mesh(wallGeo, wallM); wall.position.y = 1.55; g.add(wall);
+      const roof = new T.Mesh(roofGeo, roofM); roof.position.y = 2.95; g.add(roof);
+      const shutter = new T.Mesh(shutterGeo, shutterM); shutter.position.set(-0.55, 1.25, 1.71); g.add(shutter);
+      for (let j = 0; j < 8; j++) { const line = new T.Mesh(shutterLineGeo, trimM); line.position.set(-0.55, 0.58 + j * 0.19, 1.75); g.add(line); }
+      const door = new T.Mesh(doorGeo, glassM); door.position.set(1.25, 1.2, 1.72); g.add(door);
+      const handle = new T.Mesh(new T.BoxGeometry(0.05, 0.22, 0.06), trimM); handle.position.set(1.02, 1.2, 1.78); g.add(handle);
+      const sign = new T.Mesh(new T.PlaneGeometry(3.7, 1.0), new T.MeshBasicMaterial({ map: rentalSign(label), toneMapped: false }));
+      sign.position.set(0, 2.5, 1.76); g.add(sign);
+      g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      g.position.set(x, h - 0.04, z); g.rotation.y = yaw; g.userData.rental = label; scene.add(g);
+      rentalInfos.push({ x, z, yaw, hx: 2.25, hz: 1.85, label });
+    });
+
+    const rcss = document.createElement('style');
+    rcss.textContent = `#rentalCard{position:fixed;right:12px;bottom:12px;z-index:32;display:none;width:238px;padding:12px;border:1px solid rgba(255,215,106,.42);border-radius:12px;background:rgba(10,16,22,.92);color:#cfe3ee;box-shadow:0 18px 50px rgba(0,0,0,.5);backdrop-filter:blur(12px);font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+      #rentalCard .rtitle{color:#ffe6a0;font-size:13px;font-weight:800;margin-bottom:3px}
+      #rentalCard .rsub{color:#9fb6c4;font-size:10px;margin-bottom:9px}
+      #rentalCard .rbtns{display:flex;gap:7px}
+      #rentalCard button{flex:1;padding:8px 6px;border-radius:8px;border:1px solid rgba(255,215,106,.45);background:rgba(255,215,106,.16);color:#ffd76a;font:700 11px ui-monospace,SFMono-Regular,Menlo,monospace;cursor:pointer;white-space:nowrap}
+      #rentalCard #rentalCopy{border-color:rgba(140,200,230,.25);background:rgba(140,200,230,.08);color:#cfe3ee}
+      #rentalCard .remail{margin-top:8px;color:#7d95a4;font-size:9px;word-break:break-all}
+      @media (pointer:coarse),(max-width:620px){#rentalCard{left:max(10px,env(safe-area-inset-left));right:auto;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 68px);width:230px;max-width:calc(100vw - 156px);padding:10px}}
+      @media (pointer:coarse) and (orientation:landscape){#rentalCard{left:auto;right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));max-width:220px}}`;
+    document.head.appendChild(rcss);
+    const card = document.createElement('div'); card.id = 'rentalCard';
+    card.innerHTML = '<div class="rtitle" id="rentalTitle">상가임대</div><div class="rsub">이 점포에 광고해 보세요.</div><div class="rbtns"><button type="button" id="rentalMail">홍보문의</button><button type="button" id="rentalCopy">이메일 복사</button></div><div class="remail">' + RENTAL_EMAIL + '</div>';
+    document.body.appendChild(card);
+    const titleEl = card.querySelector('#rentalTitle'), mailBtn = card.querySelector('#rentalMail'), copyBtn = card.querySelector('#rentalCopy');
+    let nearRental = null, copyTimer = 0;
+    mailBtn.addEventListener('click', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const label = nearRental ? nearRental.label : '상가임대 점포';
+      const subject = '[모두의 바다] 상가 홍보문의 - ' + label;
+      const body = ['안녕하세요.', '모두의 바다 상가 임대 및 광고 문의드립니다.', '', '관심 점포: ' + label, '', '회사/브랜드:', '희망 광고 내용:', '연락처:', '', '위 내용을 채워 보내주세요.'].join('\n');
+      const href = 'mailto:' + RENTAL_EMAIL + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+      const a = document.createElement('a'); a.href = href; a.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(a); a.click(); a.remove();
+    });
+    copyBtn.addEventListener('click', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const done = (ok) => { copyBtn.textContent = ok ? '복사됨' : '복사 실패'; clearTimeout(copyTimer); copyTimer = setTimeout(() => { copyBtn.textContent = '이메일 복사'; }, 1600); };
+      const fallback = () => {
+        const ta = document.createElement('textarea'); ta.value = RENTAL_EMAIL; ta.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(ta); ta.select();
+        let ok = false; try { ok = document.execCommand('copy'); } catch (x) {} ta.remove(); done(ok);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(RENTAL_EMAIL).then(() => done(true)).catch(fallback);
+      else fallback();
+    });
+    function updateRentalCard(){
+      const ref = playerRef ? playerRef.g.position : camera.position;
+      let best = null, bestD = 20.25;
+      for (let i = 0; i < rentalInfos.length; i++) {
+        const b = rentalInfos[i], dx = ref.x - b.x, dz = ref.z - b.z, d = dx * dx + dz * dz;
+        if (d < bestD) { bestD = d; best = b; }
+      }
+      if (best === nearRental) return;
+      nearRental = best;
+      card.style.display = best ? 'block' : 'none';
+      if (best) titleEl.textContent = '상가임대 · ' + best.label;
+    }
+    setInterval(updateRentalCard, 200);
   }
 
   // ---- shop UI ----
