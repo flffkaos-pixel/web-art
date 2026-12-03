@@ -529,7 +529,7 @@ if (app){
   };
 }
 
-/* ---------- atmosphere: windborne motes and storm rain ----------
+/* ---------- atmosphere: storm rain ----------
    Built on the "ride-particles-and-clouds" technique: one fixed pool of instanced
    quads, wrapped through a bounded volume around the camera with a positive
    modulo, hugging the terrain, faded at both ends of the wrap and in camera
@@ -537,9 +537,8 @@ if (app){
 if (app){
   const T = app.THREE;
   const coarse = matchMedia('(pointer: coarse)').matches;
-  const COUNT = coarse ? 2600 : 6000;    // skill: 920 desktop, 425 small devices
+  const COUNT = coarse ? 800 : 1800;
   const SPAN = coarse ? 20 : 26;         // bounded volume around the camera (m)
-  const RAIN_SHARE = 0.30;
 
   const quad = new T.PlaneGeometry(1, 1);
   const geo = new T.InstancedBufferGeometry();
@@ -549,14 +548,12 @@ if (app){
   const aSeed = new Float32Array(COUNT * 3), aPhase = new Float32Array(COUNT);
   const aSize = new Float32Array(COUNT), aType = new Float32Array(COUNT);
   for (let i = 0; i < COUNT; i++){
-    const r = Math.random();
-    const type = r < RAIN_SHARE ? 2 : 0;
     aSeed[i * 3] = Math.random() * SPAN;
     aSeed[i * 3 + 1] = Math.random() * SPAN;
-    aSeed[i * 3 + 2] = 0.15 + Math.random() * 4.2;
+    aSeed[i * 3 + 2] = 0;
     aPhase[i] = Math.random();
-    aSize[i] = type === 2 ? 0.013 + Math.random() * 0.012 : 0.010 + Math.random() * 0.025;
-    aType[i] = type;
+    aSize[i] = 0.013 + Math.random() * 0.012;
+    aType[i] = 2;
   }
   geo.setAttribute('aSeed', new T.InstancedBufferAttribute(aSeed, 3));
   geo.setAttribute('aPhase', new T.InstancedBufferAttribute(aPhase, 1));
@@ -729,6 +726,7 @@ if (app){
     if (wd && (wd.x || wd.y)) U.uWindDir.value.set(wd.x, wd.y).normalize();
     U.uRain.value = Math.max(0, Math.min(1, (ws - 12.5) / 4.5));
     U.uAmount.value = nightMode ? 1.0 : 0.85;
+    mesh.visible = U.uRain.value > 0.01;
   };
 }
 
